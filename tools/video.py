@@ -11,11 +11,24 @@ from scene import (W, H, SAFE_L, SAFE_R, ease, ease_io, make_grain, make_vignett
 FPS = 30
 OUT = os.environ.get("OUT", "out")
 
-def _encoder(name):
+PRISFEJL = ("Prisfejl.dk", "En del af SunSeek\nthesunseek.com")
+
+def is_danish(*texts):
+    """Danish videos belong to Prisfejl.dk, English ones to SunSeek."""
+    return any(k in " ".join(texts).lower() for k in ("søndagsmail", "link i bio"))
+
+def voice_seconds(path):
+    """Length of a voice-over file in seconds (0 without a file)."""
+    if not path: return 0.0
+    return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]))
+
+def _encoder(name, voice=None):
+    """voice = optional recording (any audio format); without it the video gets a silent track."""
     os.makedirs(OUT, exist_ok=True)
+    audio = ["-i", voice, "-af", "loudnorm=I=-16:TP=-1.5,aresample=44100,apad"] if voice else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}",
-        "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k",
+        "-r", str(FPS), "-i", "-", *audio, "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
         "-movflags", "+faststart", f"{OUT}/{name}.mp4"], stdin=subprocess.PIPE)
 
 def pill(c, label, x, y, alpha, size=40, bg="#FFC24A", fg="#0B1735"):
@@ -32,8 +45,14 @@ def reveal_lines(c, lines, x, y, size, family, color, t0, t, step=0.18, lh=1.16,
             c.set_source_rgba(*hexc(color)[:3], a); c.move_to(x, y + rise * (1 - a)); c.show_text(ln)
     return y
 
-def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_title="SunSeek",
-                  end_sub="thesunseek.com", dur=10.0, seed=7):
+def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_title=None,
+                  end_sub=None, dur=10.0, seed=7, brand=None):
+    """Danish text gets the Prisfejl.dk brand line automatically; brand="..." overrides it."""
+    danish = is_danish(eyebrow, headline, body, button)
+    brand = brand or ("Prisfejl.dk · en del af SunSeek" if danish else "SunSeek")
+    if danish and end_title in (None, "SunSeek"):
+        end_title, end_sub = PRISFEJL[0], PRISFEJL[1] if end_sub in (None, "thesunseek.com") else "En del af SunSeek\n" + end_sub
+    end_title, end_sub = end_title or "SunSeek", end_sub or "thesunseek.com"
     sc = NightScene(seed=seed, scene=scene); grain = make_grain(seed); vig = make_vignette()
     tmp = cairo.Context(cairo.ImageSurface(cairo.FORMAT_RGB24, 10, 10))
     font(tmp, "Lora", 112); hl = wrap(tmp, headline, SAFE_R - SAFE_L)
@@ -44,7 +63,7 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
         ca = content_alpha(t, dur)
         if ca > 0:
             c.push_group()
-            brand_top(c, "SunSeek", ease(t / 0.4))
+            brand_top(c, brand, ease(t / 0.4))
             y = 250
             a = ease((t - 0.05) / 0.35); font(c, "Poppins SemiBold", 38); c.set_source_rgba(*hexc("#FFC24A")[:3], a)
             c.move_to(SAFE_L, y + 38); c.show_text(eyebrow.upper()); y += 60

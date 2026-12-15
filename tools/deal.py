@@ -2,6 +2,7 @@
 
 Usage: python3 tools/deal.py deal.json da|en OUTNAME
 deal.json = one deal object from KV namespace sunseek-feed, key "feed" (.deals[]).
+Optional voice-over: VOICE=recording.m4a (video is extended to fit it).
 Writes OUT/OUTNAME.mp4 and OUT/OUTNAME-cover.png. Prints the caption facts as JSON.
 """
 import json, sys, os, re, math, random, subprocess, datetime
@@ -9,7 +10,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(__file__))
 import cairocffi as cairo
 from render import hexc, font, wrap
-from video import pill, reveal_lines, _encoder, FPS
+from video import pill, reveal_lines, voice_seconds, _encoder, FPS
 from scene import W, H, SAFE_L, SAFE_R, ease, make_grain, make_vignette, overlay, NightScene, brand_top, end_card, content_alpha
 
 OUT = os.environ.get("OUT", "out")
@@ -48,31 +49,33 @@ def facts(d, lang):
     return dict(dest=dest, frm=frm, trip=trip.strip(), stops=stops, checked=checked,
                 price_big=price_big, price_small=price_small, airline=d.get("airline", ""), endsAt=d["endsAt"])
 
-def render(d, lang, name, dur=10.0):
+def render(d, lang, name, dur=10.0, voice=None):
+    dur = max(dur, voice_seconds(voice) + 1.6)
+    brand = "Prisfejl.dk · en del af SunSeek" if lang == "da" else "SunSeek"
     f = facts(d, lang)
     eyebrow = (f"Flytilbud fra {f['frm']}" if lang == "da" else f"Flight deal from {f['frm']}").upper()
     detail = f"{f['trip']}" + (f" · {f['stops']}" if f['stops'] else "")
     bag = "Uden indchecket bagage" if lang == "da" else "Checked bag not included"
     warn = "Priser kan forsvinde når som helst." if lang == "da" else "Fares can disappear at any time."
     btn = "Gratis søndagsmail · link i bio" if lang == "da" else "Free Sunday email · link in bio"
-    end_sub = "Flere tilbud hver søndag\nthesunseek.com" if lang == "da" else "More deals every Sunday\nthesunseek.com"
+    end_sub = "En del af SunSeek\nGratis søndagsmail · thesunseek.com" if lang == "da" else "More deals every Sunday\nthesunseek.com"
     seed = sum(map(ord, d.get("id", name)))
     sc = NightScene(seed=seed, scene="city" if d.get("scene") == "city" else "coast")
     grain = make_grain(seed); vig = make_vignette()
     tmp = cairo.Context(cairo.ImageSurface(cairo.FORMAT_RGB24, 10, 10)); font(tmp, "Lora", 150); dl = wrap(tmp, f["dest"], SAFE_R - SAFE_L)
-    p = _encoder(name); s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    p = _encoder(name, voice); s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     for fr in range(int(FPS * dur)):
         t = fr / FPS; c = cairo.Context(s); sc.draw(c, t)
         ca = content_alpha(t, dur)
         if ca > 0:
             c.push_group()
-            brand_top(c, "SunSeek", ease(t / 0.4))
+            brand_top(c, brand, 1)
             y = 230
-            a = ease((t - 0.05) / 0.35); font(c, "Poppins SemiBold", 38); c.set_source_rgba(*hexc("#FFC24A")[:3], a); c.move_to(SAFE_L, y + 38); c.show_text(eyebrow)
-            y = reveal_lines(c, dl, SAFE_L, y + 46, 150, "Lora", "#F6F2E9", 0.1, t, step=0.14, lh=1.06)
-            a = ease((t - 0.45) / 0.45); y += 30
+            a = 1; font(c, "Poppins SemiBold", 38); c.set_source_rgba(*hexc("#FFC24A")[:3], a); c.move_to(SAFE_L, y + 38); c.show_text(eyebrow)
+            y = reveal_lines(c, dl, SAFE_L, y + 46, 150, "Lora", "#F6F2E9", -9, t, step=0.14, lh=1.06)  # visible from frame 0
+            a = 1; y += 30                                        # price is on screen from the first frame, with a short pop
             if a > 0:
-                font(c, "Poppins SemiBold", int(136 * (0.9 + 0.1 * a))); c.set_source_rgba(*hexc("#FFC24A")[:3], a); c.move_to(SAFE_L, y + 136); c.show_text(f["price_big"])
+                font(c, "Poppins SemiBold", 136 * (1 + 0.07 * math.sin(math.pi * max(0.0, min(1.0, (t - 0.25) / 0.5))))); c.set_source_rgba(*hexc("#FFC24A")[:3], a); c.move_to(SAFE_L, y + 136); c.show_text(f["price_big"])
                 font(c, "Poppins", 46); c.set_source_rgba(*hexc("#DCE3F2")[:3], a); c.move_to(SAFE_L, y + 136 + 66); c.show_text(f["price_small"])
             y += 136 + 66 + 30
             y = reveal_lines(c, [detail, bag, f["checked"]], SAFE_L, y, 44, "Poppins", "#DCE3F2", 1.1, t, step=0.2, lh=1.45, rise=14)
@@ -80,7 +83,7 @@ def render(d, lang, name, dur=10.0):
             if a > 0: c.set_source_rgba(*hexc("#FFC24A")[:3], 0.9 * a); c.move_to(SAFE_L, y); c.show_text(warn)
             pill(c, btn, SAFE_L, y + 36, ease((t - 2.3) / 0.45), size=38)
             c.pop_group_to_source(); c.paint_with_alpha(ca)
-        end_card(c, t, dur - 1.4, "SunSeek", end_sub)
+        end_card(c, t, dur - 1.4, "Prisfejl.dk" if lang == "da" else "SunSeek", end_sub)
         overlay(c, t, grain, vig, FPS)
         s.flush(); p.stdin.write(bytes(s.get_data()))
         if fr == int(FPS * 6): s.write_to_png(f"{OUT}/{name}-cover.png")
@@ -89,4 +92,4 @@ def render(d, lang, name, dur=10.0):
 
 if __name__ == "__main__":
     d = json.load(open(sys.argv[1]))
-    render(d, sys.argv[2], sys.argv[3])
+    render(d, sys.argv[2], sys.argv[3], voice=os.environ.get("VOICE"))
