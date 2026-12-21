@@ -75,6 +75,10 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
     cta_url: big call-to-action line (e.g. "thesunseek.com") right under the button.
     end_brand_only: end card shows only the brand name, coming in fast right after the CTA."""
     danish = is_danish(eyebrow, headline, body, button)
+    if not danish:  # SunSeek house style (Keston, 21 Dec 2026): button, then big thesunseek.com, then only "SunSeek"
+        if cta_url is None: cta_url = "thesunseek.com"
+        if "thesunseek.com" in button.lower() or button.strip().lower() in ("join free", "sign up"): button = "Get the free Sunday email"
+        end_brand_only = True
     brand = brand or ("Prisfejl.dk · en del af SunSeek" if danish else "SunSeek")
     if danish and end_title in (None, "SunSeek"):
         end_title, end_sub = PRISFEJL[0], PRISFEJL[1] if end_sub in (None, "thesunseek.com") else "En del af SunSeek\n" + end_sub
