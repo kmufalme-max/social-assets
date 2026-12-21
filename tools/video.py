@@ -38,6 +38,30 @@ def pill(c, label, x, y, alpha, size=40, bg="#FFC24A", fg="#0B1735"):
     c.set_source_rgba(*hexc(bg)[:3], alpha); c.fill()
     c.set_source_rgba(*hexc(fg)[:3], alpha); c.move_to(x + size * 0.8, y + h / 2 + size * 0.36); c.show_text(label)
 
+def url_cta(c, url, x, base, t, size=84, color="#FFFFFF", accent="#FFC24A"):
+    """Big web address under the button: rises in, gold underline draws left to right, arrow nudges."""
+    a = ease(t / 0.45)
+    if a <= 0: return
+    font(c, "Poppins SemiBold", size); tw = c.text_extents(url)[4]
+    c.set_source_rgba(*hexc(color)[:3], a); c.move_to(x, base + 22 * (1 - a)); c.show_text(url)
+    u = ease((t - 0.3) / 0.6)
+    if u > 0:
+        c.set_source_rgba(*hexc(accent)[:3], a); c.rectangle(x, base + 22, tw * u, 7); c.fill()
+    ar = ease((t - 0.7) / 0.4)
+    if ar > 0:
+        nud = 10 * math.sin(max(0, t - 1.1) * 4.0) if t > 1.1 else 0
+        ax = x + tw + 34 + 12 * (1 - ar) + nud; ay = base - size * 0.34
+        c.set_source_rgba(*hexc(accent)[:3], ar); c.set_line_width(9); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.move_to(ax, ay); c.line_to(ax + 52, ay); c.stroke()
+        c.move_to(ax + 30, ay - 22); c.line_to(ax + 52, ay); c.line_to(ax + 30, ay + 22); c.stroke()
+
+def end_brand(c, t, start, title, fg="#F6F2E9"):
+    """End card with only the brand name, quick fade and slight scale."""
+    a = ease((t - start) / 0.3)
+    if a <= 0: return
+    sz = 132 + 12 * (1 - a); font(c, "Lora", sz); tw = c.text_extents(title)[4]
+    c.set_source_rgba(*hexc(fg)[:3], a); c.move_to((W - tw) / 2, 900); c.show_text(title)
+
 def reveal_lines(c, lines, x, y, size, family, color, t0, t, step=0.18, lh=1.16, rise=34):
     for i, ln in enumerate(lines):
         a = ease((t - t0 - i * step) / 0.55); font(c, family, size); y += size * lh
@@ -46,8 +70,10 @@ def reveal_lines(c, lines, x, y, size, family, color, t0, t, step=0.18, lh=1.16,
     return y
 
 def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_title=None,
-                  end_sub=None, dur=10.0, seed=7, brand=None):
-    """Danish text gets the Prisfejl.dk brand line automatically; brand="..." overrides it."""
+                  end_sub=None, dur=10.0, seed=7, brand=None, cta_url=None, end_brand_only=False):
+    """Danish text gets the Prisfejl.dk brand line automatically; brand="..." overrides it.
+    cta_url: big call-to-action line (e.g. "thesunseek.com") right under the button.
+    end_brand_only: end card shows only the brand name, coming in fast right after the CTA."""
     danish = is_danish(eyebrow, headline, body, button)
     brand = brand or ("Prisfejl.dk · en del af SunSeek" if danish else "SunSeek")
     if danish and end_title in (None, "SunSeek"):
@@ -60,7 +86,7 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
     p = _encoder(name); s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); n = int(FPS * dur)
     for f in range(n):
         t = f / FPS; c = cairo.Context(s); sc.draw(c, t)
-        ca = content_alpha(t, dur)
+        ca = content_alpha(t, dur, fade=0.35, lead=1.8) if end_brand_only else content_alpha(t, dur)
         if ca > 0:
             c.push_group()
             brand_top(c, brand, ease(t / 0.4))
@@ -69,9 +95,14 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
             c.move_to(SAFE_L, y + 38); c.show_text(eyebrow.upper()); y += 60
             y = reveal_lines(c, hl, SAFE_L, y, 112, "Lora", "#F6F2E9", 0.12, t, step=0.14)
             y = reveal_lines(c, bl, SAFE_L, y + 28, 50, "Poppins", "#DCE3F2", 0.9 + 0.14 * len(hl), t, step=0.12, lh=1.42, rise=18)
-            pill(c, button, SAFE_L, y + 56, ease((t - (1.5 + 0.12 * len(bl))) / 0.45))
+            t_btn = 1.5 + 0.12 * len(bl)
+            pill(c, button, SAFE_L, y + 56, ease((t - t_btn) / 0.45))
+            if cta_url: url_cta(c, cta_url, SAFE_L, y + 56 + 80 + 118, t - t_btn - 0.35)
             c.pop_group_to_source(); c.paint_with_alpha(ca)
-        end_card(c, t, dur - 1.4, end_title, end_sub)
+        if end_brand_only:
+            end_brand(c, t, dur - 1.45, end_title)
+        else:
+            end_card(c, t, dur - 1.4, end_title, end_sub)
         overlay(c, t, grain, vig, FPS)
         s.flush(); p.stdin.write(bytes(s.get_data()))
         if f == int(FPS * (dur - 2.4)): s.write_to_png(f"{OUT}/{name}-cover.png")
