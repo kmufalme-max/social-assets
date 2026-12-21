@@ -127,6 +127,7 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
         if "thesunseek.com" in button.lower() or button.strip().lower() in ("join free", "sign up"): button = "Get the free Sunday email"
         end_brand_only = True
         if focus is None: focus = True
+        if focus and dur == 10.0: dur = 11.0  # room for the full-screen thesunseek.com moment
     brand = brand or ("Prisfejl.dk · en del af SunSeek" if danish else "SunSeek")
     if danish and end_title in (None, "SunSeek"):
         end_title, end_sub = PRISFEJL[0], PRISFEJL[1] if end_sub in (None, "thesunseek.com") else "En del af SunSeek\n" + end_sub
