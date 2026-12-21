@@ -15,7 +15,8 @@ PRISFEJL = ("Prisfejl.dk", "En del af SunSeek\nthesunseek.com")
 
 def is_danish(*texts):
     """Danish videos belong to Prisfejl.dk, English ones to SunSeek."""
-    return any(k in " ".join(texts).lower() for k in ("søndagsmail", "link i bio"))
+    t = " ".join(texts).lower()
+    return any(k in t for k in ("søndagsmail", "link i bio", "kommentar", " og ", " du ", "æ", "ø", "å"))
 
 def voice_seconds(path):
     """Length of a voice-over file in seconds (0 without a file)."""
@@ -133,7 +134,7 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
         if focus and dur == 10.0: dur = 11.0  # room for the full-screen thesunseek.com moment
     else:  # Prisfejl.dk house style (Keston, 21 Dec 2026): same premium ending, in Danish, ending on Prisfejl.dk
         if cta_url is None: cta_url = "thesunseek.com"
-        button = "Få den gratis søndagsmail"
+        if "kommentar" not in button.lower(): button = "Få den gratis søndagsmail"
         end_brand_only = True
         if focus is None: focus = True
         if focus and dur == 10.0: dur = 11.0
