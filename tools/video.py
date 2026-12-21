@@ -102,12 +102,15 @@ def url_focus(c, t, start, url, eyebrow="GET THE FREE SUNDAY EMAIL", note="Free 
         font(c, "Poppins", 44); nw = c.text_extents(note)[4]
         c.set_source_rgba(*hexc("#F6F2E9")[:3], 0.92 * na); c.move_to(cx - nw / 2, cy + bh / 2 + 110); c.show_text(note)
 
-def end_brand(c, t, start, title, fg="#F6F2E9"):
-    """End card with only the brand name, quick fade and slight scale."""
+def end_brand(c, t, start, title, fg="#F6F2E9", sub=None, accent="#FFC24A"):
+    """End card with only the brand name (optional small line under it), quick fade and slight scale."""
     a = ease((t - start) / 0.3)
     if a <= 0: return
     sz = 132 + 12 * (1 - a); font(c, "Lora", sz); tw = c.text_extents(title)[4]
     c.set_source_rgba(*hexc(fg)[:3], a); c.move_to((W - tw) / 2, 900); c.show_text(title)
+    if sub:
+        font(c, "Poppins", 42); sw = c.text_extents(sub)[4]
+        c.set_source_rgba(*hexc(accent)[:3], 0.9 * a); c.move_to((W - sw) / 2, 985); c.show_text(sub)
 
 def reveal_lines(c, lines, x, y, size, family, color, t0, t, step=0.18, lh=1.16, rise=34):
     for i, ln in enumerate(lines):
@@ -128,6 +131,12 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
         end_brand_only = True
         if focus is None: focus = True
         if focus and dur == 10.0: dur = 11.0  # room for the full-screen thesunseek.com moment
+    else:  # Prisfejl.dk house style (Keston, 21 Dec 2026): same premium ending, in Danish, ending on Prisfejl.dk
+        if cta_url is None: cta_url = "thesunseek.com"
+        button = "Få den gratis søndagsmail"
+        end_brand_only = True
+        if focus is None: focus = True
+        if focus and dur == 10.0: dur = 11.0
     brand = brand or ("Prisfejl.dk · en del af SunSeek" if danish else "SunSeek")
     if danish and end_title in (None, "SunSeek"):
         end_title, end_sub = PRISFEJL[0], PRISFEJL[1] if end_sub in (None, "thesunseek.com") else "En del af SunSeek\n" + end_sub
@@ -155,8 +164,11 @@ def sunseek_video(name, eyebrow, headline, body, button, scene="coast", end_titl
         if end_brand_only and focus:
             fa = 1.0 - ease((t - (dur - 1.05)) / 0.25)
             if fa > 0:
-                c.push_group(); url_focus(c, t, dur - 3.3, cta_url or "thesunseek.com"); c.pop_group_to_source(); c.paint_with_alpha(fa)
-            end_brand(c, t, dur - 0.85, end_title)
+                c.push_group()
+                if danish: url_focus(c, t, dur - 3.3, cta_url or "thesunseek.com", eyebrow="FÅ DEN GRATIS SØNDAGSMAIL", note="Gratis · hver søndag kl. 19.00")
+                else: url_focus(c, t, dur - 3.3, cta_url or "thesunseek.com")
+                c.pop_group_to_source(); c.paint_with_alpha(fa)
+            end_brand(c, t, dur - 0.85, end_title, sub="en del af SunSeek" if danish else None)
         elif end_brand_only:
             end_brand(c, t, dur - 1.45, end_title)
         else:
