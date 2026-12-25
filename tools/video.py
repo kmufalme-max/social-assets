@@ -1,6 +1,6 @@
 """Premium 9:16 motion videos (v2). Code-made motion graphics, no AI imagery.
 
-sunseek_video(...)  SunSeek / Prisfejl evergreen (night sky + sun, coast or city)
+sunseek_video(...)  SunSeek / Prisfejl.dk evergreen (night sky + sun, coast or city)
 luxe_video(...)     Luxe Flows (espresso / cream / gold, light sweep, gold dust)
 """
 import cairocffi as cairo, math, random, subprocess, os
