@@ -40,7 +40,7 @@ def facts(d, lang):
         months = ["jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec."]
         checked = f"Pris set {v.day}. {months[v.month-1]} kl. {v:%H.%M}"
         dkk = int(round(d["price"] * EUR_DKK / 5.0) * 5)
-        price_big, price_small = f"ca.\u00a0{dkk}\u00a0kr.", f"tur/retur · omregnet fra {d['price']}\u00a0€"
+        price_big, price_small = f"ca.\u00a0{dkk:,}\u00a0kr.".replace(",", "."), f"tur/retur · omregnet fra {d['price']}\u00a0€"
         dest = DEST_DA.get(d["dest"], d["dest"]); frm = AIRPORT.get(d["from"], (d["from"],))[0]
     else:
         checked = f"Price seen {v.day} {v:%b} at {v:%H:%M} CET"
