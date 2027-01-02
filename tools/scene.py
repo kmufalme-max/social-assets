@@ -36,7 +36,7 @@ def overlay(c, t, grain, vignette, fps=30):
     c.save(); c.scale(2, 2); c.set_source_surface(g, 0, 0); c.paint(); c.restore()
 
 class NightScene:
-    """SunSeek / Prisfejl night sky with sun. scene = 'coast' | 'city'."""
+    """SunSeek / Prisfejl.dk night sky with sun. scene = 'coast' | 'city'."""
     def __init__(self, seed=7, scene="coast", horizon=1500, sun_r=220):
         rnd = random.Random(seed)
         self.stars = [(rnd.uniform(0, W), rnd.uniform(0, horizon - 180), rnd.uniform(0.8, 2.6), rnd.uniform(0, 6.28), rnd.uniform(0.6, 1.8)) for _ in range(210)]
